@@ -64,7 +64,7 @@ jobs:
 
       # STEP 6: Scan dependencies and project files.
       - name: Security scan with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -80,7 +80,7 @@ jobs:
 
       # STEP 8: Scan the built Docker image.
       - name: Scan Docker image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: bankops-api:${{ github.sha }}
           format: table
