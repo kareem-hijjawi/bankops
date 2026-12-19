@@ -1,18 +1,19 @@
 
 import os
+from typing import Annotated
 
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import (
-    create_engine,
     Column,
-    Integer,
-    String,
     Float,
     ForeignKey,
+    Integer,
+    String,
+    create_engine,
     text,
 )
-from sqlalchemy.orm import declarative_base, sessionmaker, Session
+from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 # Read the database connection string from an environment variable.
 # The fallback is useful when running locally with PostgreSQL.
@@ -36,8 +37,9 @@ SessionLocal = sessionmaker(
 Base = declarative_base()
 
 
-# DATABASE MODEL
-# This class represents the accounts table in PostgreSQL.
+# DATABASE MODELS
+
+# Represents the accounts table in PostgreSQL.
 class Account(Base):
     __tablename__ = "accounts"
 
@@ -47,7 +49,7 @@ class Account(Base):
     currency = Column(String, default="JOD")
 
 
-# This class represents the transactions table.
+# Represents the transactions table.
 class Transaction(Base):
     __tablename__ = "transactions"
 
@@ -58,6 +60,7 @@ class Transaction(Base):
 
 
 # PYDANTIC SCHEMAS
+
 # Validate the information received from API requests.
 class TransactionRequest(BaseModel):
     amount: float
@@ -77,13 +80,19 @@ app = FastAPI(title="BankOps Banking API")
 
 
 # DATABASE SESSION
-# This function provides a database session to API endpoints.
+
+# Provides a database session to API endpoints.
 def get_db():
     db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
+
+
+# Reusable database dependency.
+# Annotated avoids Ruff's B008 warning on Depends().
+DBSession = Annotated[Session, Depends(get_db)]
 
 
 # Create database tables when the application starts.
@@ -100,7 +109,7 @@ def root():
 
 # HEALTH CHECK
 @app.get("/health")
-def health(db: Session = Depends(get_db)):
+def health(db: DBSession):
     # Check whether PostgreSQL is reachable.
     db.execute(text("SELECT 1"))
     return {"status": "healthy", "database": "connected"}
@@ -108,7 +117,7 @@ def health(db: Session = Depends(get_db)):
 
 # CREATE A DEFAULT ACCOUNT IF IT DOES NOT EXIST.
 @app.post("/accounts/initialize")
-def initialize_account(db: Session = Depends(get_db)):
+def initialize_account(db: DBSession):
     account = db.query(Account).filter(Account.id == 1).first()
 
     if account:
@@ -129,7 +138,7 @@ def initialize_account(db: Session = Depends(get_db)):
 
 # GET ACCOUNT INFORMATION.
 @app.get("/accounts/{account_id}", response_model=AccountResponse)
-def get_account(account_id: int, db: Session = Depends(get_db)):
+def get_account(account_id: int, db: DBSession):
     account = db.query(Account).filter(
         Account.id == account_id
     ).first()
@@ -145,14 +154,17 @@ def get_account(account_id: int, db: Session = Depends(get_db)):
 def deposit(
     account_id: int,
     request: TransactionRequest,
-    db: Session = Depends(get_db),
+    db: DBSession,
 ):
     if request.amount <= 0:
         raise HTTPException(status_code=400, detail="Amount must be positive")
 
-    account = db.query(Account).filter(
-        Account.id == account_id
-    ).with_for_update().first()
+    account = (
+        db.query(Account)
+        .filter(Account.id == account_id)
+        .with_for_update()
+        .first()
+    )
 
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
@@ -168,7 +180,10 @@ def deposit(
     db.add(transaction)
     db.commit()
 
-    return {"message": "Deposit successful", "new_balance": account.balance}
+    return {
+        "message": "Deposit successful",
+        "new_balance": account.balance,
+    }
 
 
 # WITHDRAW MONEY.
@@ -176,14 +191,17 @@ def deposit(
 def withdraw(
     account_id: int,
     request: TransactionRequest,
-    db: Session = Depends(get_db),
+    db: DBSession,
 ):
     if request.amount <= 0:
         raise HTTPException(status_code=400, detail="Amount must be positive")
 
-    account = db.query(Account).filter(
-        Account.id == account_id
-    ).with_for_update().first()
+    account = (
+        db.query(Account)
+        .filter(Account.id == account_id)
+        .with_for_update()
+        .first()
+    )
 
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
@@ -202,14 +220,19 @@ def withdraw(
     db.add(transaction)
     db.commit()
 
-    return {"message": "Withdrawal successful", "new_balance": account.balance}
+    return {
+        "message": "Withdrawal successful",
+        "new_balance": account.balance,
+    }
 
 
 # VIEW TRANSACTION HISTORY.
 @app.get("/accounts/{account_id}/transactions")
-def get_transactions(account_id: int, db: Session = Depends(get_db)):
-    transactions = db.query(Transaction).filter(
-        Transaction.account_id == account_id
-    ).all()
+def get_transactions(account_id: int, db: DBSession):
+    transactions = (
+        db.query(Transaction)
+        .filter(Transaction.account_id == account_id)
+        .all()
+    )
 
     return transactions
