@@ -1,0 +1,48 @@
+
+# Deployment: runs nginx, which serves the frontend and proxies /api to the backend.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bankops-frontend
+  namespace: bankops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bankops-frontend
+  template:
+    metadata:
+      labels:
+        app: bankops-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: bankops-frontend:v1
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
+          env:
+            # Reach the backend through its Kubernetes Service.
+            - name: BACKEND_URL
+              value: http://bankops-backend:8000
+          # Send traffic only when nginx is answering.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+
+---
+# Service: exposes the frontend outside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bankops-frontend
+  namespace: bankops
+spec:
+  type: NodePort
+  selector:
+    app: bankops-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30081

@@ -1,10 +1,18 @@
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 
 # Create a test client to send HTTP requests to FastAPI.
 client = TestClient(app)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def run_startup():
+    # Entering the client runs the startup event, which creates the tables.
+    with client:
+        yield
 
 
 def test_root():

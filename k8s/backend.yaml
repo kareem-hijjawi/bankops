@@ -1,0 +1,43 @@
+
+# Deployment: manages the FastAPI application Pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bankops-backend
+  namespace: bankops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bankops-backend
+  template:
+    metadata:
+      labels:
+        app: bankops-backend
+    spec:
+      containers:
+        - name: backend
+          image: bankops-api:v2
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+          env:
+            # Connect to PostgreSQL through its Kubernetes Service.
+            - name: DATABASE_URL
+              value: postgresql+psycopg://bankuser:bankpass@postgres:5432/bankdb
+
+---
+# Service: exposes the backend outside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bankops-backend
+  namespace: bankops
+spec:
+  type: NodePort
+  selector:
+    app: bankops-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30080

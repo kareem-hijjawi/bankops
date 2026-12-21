@@ -61,6 +61,9 @@ jobs:
       - name: Run Ruff
         run: ruff check app tests
 
+      # STEP 5: Run the automated tests against PostgreSQL.
+      - name: Run tests
+        run: python -m pytest tests -v
 
       # STEP 6: Scan dependencies and project files.
       - name: Security scan with Trivy
@@ -73,16 +76,26 @@ jobs:
           ignore-unfixed: true
           exit-code: "0"
 
-      # STEP 7: Build Docker image.
-      - name: Build Docker image
+      # STEP 7: Build the backend and frontend Docker images.
+      - name: Build Docker images
         run: |
           docker build -t bankops-api:${{ github.sha }} .
+          docker build -t bankops-frontend:${{ github.sha }} frontend
 
-      # STEP 8: Scan the built Docker image.
-      - name: Scan Docker image
+      # STEP 8: Scan the built Docker images.
+      - name: Scan backend image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: bankops-api:${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Scan frontend image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: bankops-frontend:${{ github.sha }}
           format: table
           severity: HIGH,CRITICAL
           ignore-unfixed: true

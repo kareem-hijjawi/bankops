@@ -3,6 +3,7 @@ import os
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
+from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import (
     Column,
@@ -236,3 +237,6 @@ def get_transactions(account_id: int, db: DBSession):
     )
 
     return transactions
+
+# Instrument FastAPI and expose application metrics for Prometheus.
+Instrumentator().instrument(app).expose(app, endpoint="/metrics")
