@@ -122,3 +122,31 @@ jobs:
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/bankops-api:${{ github.sha }}
 
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/bankops-api:latest
+  
+  deploy:
+    # Run deployment only after CI succeeds on a push to main.
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    # Use our computer's WSL runner, not GitHub's hosted runner.
+    runs-on: [self-hosted, linux, x64]
+
+    steps:
+      # Verify that the runner can access Minikube.
+      - name: Check Kubernetes connection
+        run: |
+          kubectl config current-context
+          kubectl get nodes
+
+      # Deploy the exact image built by the CI job.
+      - name: Deploy BankOps to Kubernetes
+        run: |
+          kubectl set image deployment/bankops-backend \
+            backend=${{ secrets.DOCKERHUB_USERNAME }}/bankops-api:${{ github.sha }} \
+            -n bankops
+
+      # Wait until Kubernetes successfully updates the backend.
+      - name: Verify deployment
+        run: |
+          kubectl rollout status deployment/bankops-backend -n bankops
+          kubectl get pods -n bankops

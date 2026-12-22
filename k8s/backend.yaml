@@ -1,5 +1,5 @@
 
-# Deployment: manages the FastAPI application Pod.
+# Deployment: runs the BankOps FastAPI application.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,8 +17,10 @@ spec:
     spec:
       containers:
         - name: backend
-          image: bankops-api:v2
-          imagePullPolicy: Never
+          # Initial image from the public Docker Hub repository.
+          # GitHub Actions CD will replace this with the commit SHA.
+          image: kareemhijjawi5/bankops-api:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 8000
           env:
